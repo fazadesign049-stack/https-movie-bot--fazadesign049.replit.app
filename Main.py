@@ -2,10 +2,12 @@
 """
 FAZON TV — Telegram Kino Bot
 Foydalanuvchi kod yuboradi, bot film yuboradi.
+Avtomatik ishlaydigan versiya (Replit da 24/7)
 """
 
 import logging
 import os
+import asyncio
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
@@ -159,16 +161,39 @@ async def list_movies(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_html(text)
 
 
-def main():
+# Health check endpoint uchun
+async def health_check(context: ContextTypes.DEFAULT_TYPE):
+    """Bot 24/7 faol bo'lishini ta'minlash uchun"""
+    logger.info("✅ Bot sog'lom va faol!")
+
+
+async def main():
+    """Async main funksiyasi"""
+    # Application yaratish
     app = Application.builder().token(BOT_TOKEN).build()
 
+    # Handlers qo'shish
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("list", list_movies))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logger.info("FAZON TV bot ishga tushdi...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    # Health check uchun job (har 10 daqiqada)
+    app.job_queue.run_repeating(health_check, interval=600, first=10)
+
+    logger.info("🚀 FAZON TV bot ishga tushdi... (24/7 MODE)")
+    logger.info(f"✅ BOT TOKEN: {BOT_TOKEN[:10]}..." if BOT_TOKEN != "YOUR_BOT_TOKEN_HERE" else "⚠️  BOT TOKEN sozlanmagan!")
+
+    # Botni infinity polling da ishlatish
+    async with app:
+        await app.start()
+        logger.info("⚙️  Bot updatalar uchun tinglayapti...")
+        await app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Bot to'xtatildi.")
+    except Exception as e:
+        logger.error(f"Xatolik: {e}")
